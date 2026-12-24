@@ -2708,6 +2708,25 @@ const ducks = new THREE.Group(); [[1.5, '#ffffff', 0], [.85, '#ffd21f', -.85], [
 const bangT = paintTex(96, 128, (g, w, h) => { g.font = '120px ' + BLACKHAN; g.lineWidth = 18; g.strokeStyle = INK; g.strokeText('!', w / 2, h / 2 + 8); g.fillStyle = '#ff4a2e'; g.fillText('!', w / 2, h / 2 + 8); }), bangs = Array.from({ length: 16 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: bangT, depthTest: false })); s.scale.set(.5, .68, 1); s.visible = false; scene.add(s); return s; });
 const puff = Array.from({ length: 36 }, () => { const o = mesh(ball, new THREE.MeshBasicMaterial({ color: '#fff' }), 0, 0, 0, scene); o.castShadow = o.receiveShadow = false; o.visible = false; o.life = 0; o.v = V3(0, 0, 0); return o; }); const burst = (p, c, n = 8) => { for (let i = 0; i < n; i++) { const o = puff.find(q => q.life <= 0); if (!o) return; o.material.color.set(c); o.position.copy(p); o.v.set((Math.random() - .5) * 5, Math.random() * 4, (Math.random() - .5) * 5); o.life = .5; o.visible = true; } };
 
+/* 파인뷰 모드의 보호막 아우라 */
+const AU = { p: { value: 0 }, t: { value: 0 }, hit: { value: 9 } }, aura = new THREE.Group(); aura.visible = false; scene.add(aura);
+const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 36, 0, Math.PI * 2, 0, Math.PI * .56), new THREE.ShaderMaterial({ uniforms: AU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  vertexShader: 'varying vec3 n,e,q;void main(){q=position;vec4 m=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);e=normalize(-m.xyz);gl_Position=projectionMatrix*m;}',
+  fragmentShader: `varying vec3 n,e,q;uniform float p,t,hit;
+  float hex(vec2 u){u*=vec2(1.,1.1547);vec2 a=mod(u,vec2(1.,2.))-vec2(.5,1.),b=mod(u-vec2(.5,1.),vec2(1.,2.))-vec2(.5,1.);a.y/=1.1547;b.y/=1.1547;vec2 g=dot(a,a)<dot(b,b)?a:b;g=abs(g);return max(g.x,dot(g,vec2(.5,.866)));}
+  void main(){float f=pow(1.-abs(dot(normalize(n),normalize(e))),1.7);float ang=atan(q.x,q.z)/6.2832*20.;float h=smoothstep(.43,.5,hex(vec2(floor(ang)+fract(ang),q.y*5.)));
+  float w=smoothstep(.13,0.,abs(q.y-fract(t*.45)*1.2+.05)),r=smoothstep(.16,0.,abs((1.-q.y)-hit*1.9))*step(hit,1.);float edge=smoothstep(.1,-.12,q.y);
+  vec3 c=mix(vec3(1.,.36,.03),vec3(1.,.86,.3),clamp(f*.8+w*.7+r,0.,1.));float a=f*.62+h*(.16+.4*f)+w*.3+r*.65+edge*.35;gl_FragColor=vec4(c,clamp(a,0.,.9)*p);
+  #include <colorspace_fragment>
+  }` })); dome.renderOrder = 5; aura.add(dome);
+const halo = [0, 1].map(i => { const o = new THREE.Mesh(new THREE.RingGeometry(i ? .93 : .985, i ? 1.16 : 1.035, 72), new THREE.MeshBasicMaterial({ color: i ? '#ff7a1a' : '#ffe27a', transparent: true, depthWrite: false })); o.rotation.x = -Math.PI / 2; o.position.y = .03 + i * .004; aura.add(o); return o; });
+const spark = Array.from({ length: 14 }, (_, i) => { const o = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true })); o.k = i; aura.add(o); return o; });
+function moveAura(dt, t) { // 부팅하는 동안 차오르다가 1.6초에 번쩍
+  const want = mode !== 'turbo' || turboT < 0 ? 0 : frozen ? 1 : .12 + .4 * clamp(turboT / 1.6) * (.7 + .3 * Math.sin(t * 34)); AU.p.value += (want - AU.p.value) * Math.min(1, dt * (frozen ? 14 : 9)); aura.visible = AU.p.value > .01; if (!aura.visible) return; AU.t.value = t; AU.hit.value += dt;
+  const s = car.userData.s, k = 1 + (frozen ? .16 * Math.max(0, 1 - frozen * 3) : 0) + Math.sin(t * 3) * .012, a = (s.W / 2 + .52) * k, b = (s.L + .72) * k; dome.scale.set(a, (s.top + .62) * k, b); dome.position.y = .1; const p = AU.p.value;
+  halo.forEach((o, i) => { o.scale.set(a * (1 + i * .02), b * (1 + i * .02), 1); o.material.opacity = p * (i ? .45 + Math.sin(t * 5) * .15 : .95); }); spark.forEach(o => { const u = (t * .55 + o.k / 14) % 1, g = o.k * 2.4; o.position.set(Math.sin(g) * a * .97, u * (s.top + .7), Math.cos(g) * b * .97); o.scale.setScalar(.055 * Math.sin(u * Math.PI)); o.material.opacity = p; });
+}
+
 /* 내 차와 상처 */
 let car, carKey = '', marks = null; const plaster = mat('#f0bd8e', .8), pad2 = mat('#d99c68', .85);
 const scrT = paintTex(256, 128, (g, w, h) => { g.lineWidth = 7; for (const [c, o] of [['#ffffff', 0], ['#3a3a3e', 6]]) { g.strokeStyle = c; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(24 + i * 12, 22 + i * 25 + o); g.lineTo(96 + i * 14, 34 + i * 21 + o); g.lineTo(228 - i * 18, 18 + i * 27 + o); g.stroke(); } } });
@@ -2796,11 +2815,11 @@ function over() {
 }
 let insT = 0, turboT = 0, frozen = 0;
 function turbo() {
-  mode = 'turbo'; clearAll(); S.marks0 = S.marks; S.marks = []; redress(); panel.hidden = true; $('hud').hidden = false; $('boot').className = ''; $('stat').style.visibility = 'hidden'; car.rotation.set(0, 0, 0); shot([0, 9.6, 9.6], [0, .2, 1.1], 3.4); boot(0, 1.6, '파인뷰 부팅 중'); man.position.set(0, 0, car.userData.s.L + .8); me.u = 1; me.ry = 0; me.pose = 'stop'; man.userData.face('norm'); turboT = -2.1; frozen = 0; big('파인뷰 장착!', '이번엔 손대지 마세요'); tone(70, .9, .3, 'sawtooth', 120);
+  mode = 'turbo'; clearAll(); S.marks0 = S.marks; S.marks = []; redress(); panel.hidden = true; $('hud').hidden = false; $('boot').className = ''; $('stat').style.visibility = 'hidden'; car.rotation.set(0, 0, 0); shot([0, 9.6, 9.6], [0, .2, 1.1], 3.4); boot(0, 1.6, '파인뷰 부팅 중'); man.position.set(car.userData.s.W / 2 + .62, 0, car.userData.s.L + 1); me.u = 1; me.ry = -.2; me.pose = 'stop'; man.userData.face('norm'); turboT = -2.1; frozen = 0; big('파인뷰 장착!', '이번엔 손대지 마세요'); tone(70, .9, .3, 'sawtooth', 120);
 }
 function stepTurbo(dt, t) {
   turboT += dt; if (turboT < 0) return; if (!things.length && !frozen) { big(''); [[-1.1, -1.4], [-.4, -.6], [.35, .5], [1.05, 1.5]].forEach((a, i) => spawn('cart', F(a[0] * .7, a[1]), 2.35 + (i % 2) * .3)); spawn('ball', F(-.1, -2.2), 2.4); spawn('bag', F(.5, 2.4), 2.6); spawn('pigeon', .3, 3); spawn('door', 0, 2.2); spawn('door', 1, 2.3); spawn('cart', B(.2, .6), 2.5); }
-  if (!frozen) { boot(turboT, 1.6, '파인뷰 부팅 중'); things.forEach(e => stepThing(e, dt, t)); if (turboT >= 1.6) { frozen = .001; $('boot').className = 'ok'; boot(1.6, 1.6, '녹화 시작!'); $('sec').textContent = '1.6초'; $('rec').className = 'on'; snd.beep(); big('1.6초!', '벌써 녹화 중입니다'); cam.shake = .2; me.pose = 'cheer'; man.userData.face('happy'); things.forEach(e => burst(where(e), '#ffffff', 3)); shot([.5, 7.4, 10.4], [0, .3, 1.7], 3.3); play([3.6], [.1, end]); } }
+  if (!frozen) { boot(turboT, 1.6, '파인뷰 부팅 중'); things.forEach(e => stepThing(e, dt, t)); if (turboT >= 1.6) { frozen = .001; AU.hit.value = 0; $('boot').className = 'ok'; boot(1.6, 1.6, '녹화 시작!'); $('sec').textContent = '1.6초'; $('rec').className = 'on'; snd.beep(); big('1.6초!', '기록 보호막 ON, 벌써 녹화 중'); cam.shake = .2; me.pose = 'cheer'; man.userData.face('happy'); things.forEach(e => burst(where(e), '#ffffff', 3)); shot([.5, 7.4, 10.4], [0, .3, 1.7], 3.3); play([3.6], [.1, end]); } }
   else { frozen += dt; const b = clamp((frozen - 1.15) / 2.2); things.forEach((e, i) => { if (e.k === 'door') { e.d.a *= .9; return; } const j = Math.sin(t * 38 + i) * .02 * (b ? 0 : 1); e.p0 = e.p0 || e.o.position.clone(); if (e.k === 'pigeon') { e.o.position.y += b * dt * 4; e.o.position.x += b * dt * 3; e.o.w.forEach((w, n) => { w.rotation.z = (n ? 1 : -1) * Math.sin(t * 24) * .75; }); } else { e.o.position.copy(e.p0).lerp(e.a, ease(b) * .9); e.o.position.x += j; e.o.position.y = e.k === 'ball' ? .3 : 0; if (b) e.o.rotation.y += Math.sin(t * 16 + i) * .012; } }); }
 }
 /* 매 프레임 */
@@ -2819,7 +2838,7 @@ function tick(now) {
   let bi = 0; for (const e of things) if (bi < 16 && ((mode === 'play' && e.st === 'in' && (e.k === 'door' || e.k === 'pigeon' || e.t / e.dur > .5)) || (frozen > 0 && frozen < 1.3))) { const b = bangs[bi++], p = where(e); b.visible = true; b.position.set(p.x, p.y + (e.k === 'pigeon' ? .55 : .85) + Math.abs(Math.sin(t * 9)) * .12, p.z); } while (bi < 16) bangs[bi++].visible = false;
   puff.forEach(o => { if (o.life > 0) { o.life -= dt; o.v.y -= 9 * dt; o.position.addScaledVector(o.v, dt); o.scale.setScalar(.09 * clamp(o.life * 3)); if (o.life <= 0) o.visible = false; } });
   const od = car.userData, bl = t % 3.4 < .12 ? 1 : 0; od.ouch = Math.max(0, (od.ouch || 0) - dt); car.position.x = od.ouch ? Math.sin(t * 70) * .05 : 0; car.hop = Math.max(0, (car.hop || 0) - dt * 2.6); car.position.y = Math.sin(car.hop * Math.PI) * .25; od.mood(od.ouch || (mode === 'inspect' && S.hits > 3) ? 'scare' : mode === 'home' || frozen ? 'happy' : 'norm', !od.ouch && mode !== 'home' && !frozen ? bl : 0); if (mode !== 'turbo') frozen = 0;
-  moveMan(dt, t); const k = 1 - Math.exp(-dt * (mode === 'count' ? 3.2 : 4.5)); cam.p.lerp(cam.P, k); cam.l.lerp(cam.L, k); cam.half += (cam.want - cam.half) * k; cam.shake = Math.max(0, cam.shake - dt * 1.4); lens(); R.render(scene, camera);
+  moveAura(dt, t); moveMan(dt, t); const k = 1 - Math.exp(-dt * (mode === 'count' ? 3.2 : 4.5)); cam.p.lerp(cam.P, k); cam.l.lerp(cam.L, k); cam.half += (cam.want - cam.half) * k; cam.shake = Math.max(0, cam.shake - dt * 1.4); lens(); R.render(scene, camera);
 }
 
 /* 결과 사진 */
