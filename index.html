@@ -84,15 +84,15 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #1665
 .bar i b{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-weight:600;color:var(--ink);white-space:nowrap}.bar.f i b{right:auto;left:calc(100% + 10px);color:#fff;font-size:20px}
 #promo a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:10px;background:var(--fire);color:var(--ink);font-weight:600;font-size:17px;text-decoration:none;padding:8px 16px}
 #promo p{font-size:16px;color:#e8e6e1}
-#acts{padding-block:18px;display:grid;gap:10px;grid-template-columns:1fr 1fr}#acts button{background:#fff;font-weight:600}#acts #share{grid-column:1/-1;background:var(--ink);color:#fff;font-size:18px;min-height:56px}#acts #retry{grid-column:1/-1;background:var(--fire)}
+#acts{padding-block:18px;display:grid;gap:10px;grid-template-columns:1fr 1fr}#acts button{background:#fff;font-weight:600}#acts #share{grid-column:1/-1;background:var(--ink);color:#fff;font-size:18px;min-height:56px}#acts #save{grid-column:1/-1}#acts #retry{grid-column:1/-1;background:var(--fire)}
 #note{grid-column:1/-1;font-size:15px;min-height:1.5em}
 #end small{margin-top:auto;padding:0 max(16px,calc(50vw - 400px)) 22px;font-size:13px}
 #view{border:0;padding:0;background:none;max-width:min(92vw,62dvh);margin:auto}#view img{width:100%;display:block}#view::backdrop{background:#000b}#view button{width:100%;margin-top:10px;background:#fff}
 </style>
 <main id="end" hidden>
   <section id="top"><button id="zoom" type="button" aria-label="결과 사진 크게 보기"><img id="card" alt=""></button><div><h1 id="rank" tabindex="-1"></h1><p id="num"></p><p id="cmp" hidden></p></div></section>
-  <section id="promo"><h2>파인뷰는 1.6초면 준비 끝</h2><div class="bar"><span>일반</span><i style="width:100%"><b>16초</b></i></div><div class="bar f"><span>파인뷰</span><i style="width:10%"><b>1.6초</b></i></div><p>퀵부팅은 시동을 걸면 거의 바로 녹화를 시작합니다. 문콕까지 막아 주진 못해도, 더 빨리 기록합니다.</p><a id="more" href="https://www.youtube.com/@FINEDRIVENavi">퀵부팅 자세히 보기</a></section>
-  <section id="acts"><button id="share" type="button">친구에게 도전장 보내기</button><button id="save" type="button" hidden>사진 저장하기</button><button id="copy" type="button">문구와 링크 복사</button><button id="retry" type="button">한 번 더 버티기</button><p id="note" role="status"></p></section>
+  <section id="promo"><h2>파인뷰는 1.6초면 준비 끝</h2><div class="bar"><span>일반</span><i style="width:100%"><b>16초</b></i></div><div class="bar f"><span>파인뷰</span><i style="width:10%"><b>1.6초</b></i></div><p>퀵부팅은 시동을 걸면 거의 바로 녹화를 시작합니다. 문콕까지 막아 주진 못해도, 더 빨리 기록합니다.</p><a id="more" href="https://brand.naver.com/finevu">파인뷰 보러가기</a></section>
+  <section id="acts"><button id="share" type="button">친구에게 도전장 보내기</button><button id="save" type="button" hidden>사진 저장하기</button><button id="retry" type="button">한 번 더 버티기</button><p id="note" role="status"></p></section>
   <small>16초는 일반적인 블랙박스, 1.6초는 파인뷰 퀵부팅 기준이며 모델과 사용 환경에 따라 다를 수 있습니다. 별명은 서버로 보내지 않으며, 공유할 때만 링크에 담깁니다.</small>
   <dialog id="view"><img id="card2" alt="결과 사진 크게 보기"><button type="button" id="bx">닫기</button></dialog>
 </main>
@@ -101,8 +101,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #1665
 const CONFIG = {
   // 공유 링크와 QR에 쓸 주소. 비워 두면 이 페이지가 열린 주소를 자동으로 씁니다.
   site: '',
-  // '퀵부팅 자세히 보기' 버튼이 열 주소
-  link: 'https://www.youtube.com/@FINEDRIVENavi'
+  // '파인뷰 보러가기' 버튼이 열 주소
+  link: 'https://brand.naver.com/finevu'
 };
 /* =============================== */
 document.getElementById('more').href = CONFIG.link;
@@ -2857,7 +2857,6 @@ function end() {
 /* 공유 */
 const words = () => `나 16초 동안 흠집 ${S.hits}개(${rankOf(S.hits)}). 너는 몇 개까지 막을래?` + (SITE ? `\n\n도전하러 가기\n${SITE}#vs=${S.hits}.${encodeURIComponent(S.name).replace(/\./g, '%2E')}` : ''), copy = async t => { try { await navigator.clipboard.writeText(t); return true } catch (e) { return false } };
 $('share').onclick = async () => { const t = words(), f = blobPic && new File([blobPic], '16sec.jpg', { type: 'image/jpeg' }), c = copy(t); if (f && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], text: t }); $('note').textContent = '문구나 링크가 빠졌다면 대화창에 붙여 넣으세요. 이미 복사해 두었습니다.' } catch (e) { $('note').textContent = e.name === 'AbortError' ? '' : '공유 창을 열지 못했습니다. 문구는 복사해 두었습니다.' } } else $('note').textContent = await c ? '이 브라우저는 사진을 함께 보낼 수 없어 문구만 복사했습니다.' : t; };
-$('copy').onclick = async () => { const t = words(); $('note').textContent = await copy(t) ? '복사했습니다. 대화창에 붙여 넣으세요.' : t; };
 $('retry').onclick = home; $('zoom').onclick = () => $('view').showModal(); $('bx').onclick = () => $('view').close(); $('view').onclick = e => { if (e.target === $('view')) $('view').close(); };
 $('mute').onclick = e => { muted = !muted; e.target.textContent = muted ? '소리 꺼짐' : '소리 켜짐'; e.target.setAttribute('aria-pressed', muted); };
 const saved = ok => { $('note').textContent = ok ? '사진을 저장했습니다.' : '저장이 안 되면 사진을 눌러 크게 연 뒤 길게 눌러 저장하세요.'; };
